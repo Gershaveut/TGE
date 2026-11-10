@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	_ "image/png"
 	"log"
@@ -10,12 +11,14 @@ import (
 	resources "TGE/resources/images"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 )
 
 const (
 	screenWidth  = 640
 	screenHeight = 480
-	rotateSpeed  = 3
+	speed        = 10
+	rotateSpeed  = 3 * math.Pi / 180
 )
 
 var (
@@ -31,36 +34,46 @@ func init() {
 }
 
 type Game struct {
-	x16  float64
-	y16  float64
-	vx16 float64
-	vy16 float64
-	a16  float64
+	x  float64
+	y  float64
+	vx float64
+	vy float64
+	a  float64
 }
 
 func (g *Game) Update() error {
 	if ebiten.IsKeyPressed(ebiten.KeyA) {
-		g.a16 -= rotateSpeed
+		g.a -= rotateSpeed
 	}
 	if ebiten.IsKeyPressed(ebiten.KeyD) {
-		g.a16 += rotateSpeed
+		g.a += rotateSpeed
 	}
 
 	if ebiten.IsKeyPressed(ebiten.KeyW) {
-		g.vx16 = math.Cos(g.a16)
-		g.vy16 = math.Sin(g.a16)
+		g.vx += math.Sin(g.a) / 1000 * speed
+		g.vy += -math.Cos(g.a) / 1000 * speed
 	}
 
-	g.x16 += g.vx16
-	g.y16 += g.vy16
+	g.x += g.vx
+	g.y += g.vy
 
 	return nil
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
+	ebitenutil.DebugPrint(screen, fmt.Sprintf(`
+		x  %d
+		y  %d
+		vx %d
+		vy %d
+		a  %d
+	`, g.x, g.y, g.vx, g.vy, g.a))
+
 	op := &ebiten.DrawImageOptions{}
-	op.GeoM.Translate(g.x16, g.y16)
-	op.GeoM.Rotate(g.a16 * math.Pi / 180)
+	w, h := shipImage.Bounds().Dx(), shipImage.Bounds().Dy()
+	op.GeoM.Translate(-float64(w)/2.0, -float64(h)/2.0)
+	op.GeoM.Rotate(g.a)
+	op.GeoM.Translate(g.x, g.y)
 	screen.DrawImage(shipImage, op)
 }
 
