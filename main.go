@@ -1,6 +1,7 @@
 package main
 
 import (
+	resources "TGE/resources/images"
 	"bytes"
 	"fmt"
 	"image"
@@ -8,18 +9,19 @@ import (
 	"log"
 	"math"
 	"math/rand"
-
-	resources "TGE/resources/images"
+	"os"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 )
 
 const (
-	screenWidth  = 640
-	screenHeight = 480
-	speed        = 10
-	rotateSpeed  = 3 * math.Pi / 180
+	screenWidth      = 640
+	screenHeight     = 480
+	speed            = 10
+	rotateSpeed      = 3 * math.Pi / 180
+	asteroidMaxSize  = 2
+	screenWarpOffset = 64
 )
 
 var (
@@ -55,6 +57,7 @@ type Asteroid struct {
 	y  float64
 	vx float64
 	vy float64
+	s  float64
 }
 
 func (g *Game) Update() error {
@@ -74,6 +77,7 @@ func (g *Game) Update() error {
 			y:  y,
 			vx: vx,
 			vy: vy,
+			s:  rand.Float64() + asteroidMaxSize - 1,
 		})
 	}
 
@@ -81,18 +85,14 @@ func (g *Game) Update() error {
 		a.x += a.vx
 		a.y += a.vy
 
-		if a.x > screenWidth || screenWidth < a.x && a.y > screenHeight || screenHeight < a.y {
-			if a.x > screenWidth {
-				a.x -= screenWidth
-			} else if a.x < 0 {
-				a.x += screenWidth
-			}
-			if a.y > screenHeight {
-				a.y -= screenHeight
-			} else if a.y < 0 {
-				a.y += screenHeight
-			}
+		dx := a.x - g.x
+		dy := a.y - g.y
+
+		if math.Hypot(dx, dy) < float64(asteroidImage.Bounds().Dx())*a.s*0.5 {
+			os.Exit(0)
 		}
+
+		g.Warp(&a.x, &a.y)
 	}
 
 	if ebiten.IsKeyPressed(ebiten.KeyA) {
@@ -110,7 +110,24 @@ func (g *Game) Update() error {
 	g.x += g.vx
 	g.y += g.vy
 
+	g.Warp(&g.x, &g.y)
+
 	return nil
+}
+
+func (g *Game) Warp(x *float64, y *float64) {
+	if *x > screenWidth+screenWarpOffset || -screenWarpOffset < *x || *y > screenHeight+screenWarpOffset || -screenWarpOffset < *y-screenWarpOffset {
+		if *x > screenWidth {
+			*x -= screenWidth
+		} else if *x < 0 {
+			*x += screenWidth
+		}
+		if *y > screenHeight {
+			*y -= screenHeight
+		} else if *y < 0 {
+			*y += screenHeight
+		}
+	}
 }
 
 func (g *Game) Draw(screen *ebiten.Image) {
@@ -132,8 +149,13 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 	for _, a := range g.asteroids {
 		op := &ebiten.DrawImageOptions{}
+		w, h := asteroidImage.Bounds().Dx(), shipImage.Bounds().Dy()
+		op.GeoM.Translate(-float64(w)/2.0, -float64(h)/2.0)
+		op.GeoM.Scale(a.s, a.s)
 		op.GeoM.Translate(a.x, a.y)
 		screen.DrawImage(asteroidImage, op)
+
+		//vector.StrokeLine(screen, float32(g.x), float32(g.y), float32(a.x), float32(a.y), 1, color.White, false)
 	}
 }
 
